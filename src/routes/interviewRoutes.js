@@ -38,6 +38,6 @@ router.post("/session/:token/upload-recording", upload.single("recording"), ctrl
 router.get("/hr/all", protect, authorizeRoles("hr"), ctrl.getHRInterviews)
 router.get("/my", protect, authorizeRoles("candidate"), ctrl.getCandidateInterviews)
 router.get("/report/:id", protect, authorizeRoles("hr"), ctrl.getReport)
-router.post("/questions", ctrl.getQuestions)
+router.post("/questions/:token", ctrl.getQuestions)
 
 module.exports = router

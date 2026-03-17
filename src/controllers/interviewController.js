@@ -2,6 +2,10 @@ const { generateInterviewReport, generateInterviewQuestions } = require("../serv
 const crypto = require("crypto")
 const Interview = require("../models/Interview")
 const Application = require("../models/Application")
+const fs = require("fs")
+const path = require("path")
+const pdfParse = require("pdf-parse")
+const Resume = require("../models/Resume")
 
 // ── HR sends invite ──────────────────────────────────────────────
 exports.sendInvite = async (req, res) => {
@@ -172,10 +176,49 @@ exports.getReport = async (req, res) => {
 
 exports.getQuestions = async (req, res) => {
     try {
+        const { token } = req.params
         const { jobTitle, skills, candidateName } = req.body
-        const questions = await generateInterviewQuestions({ jobTitle, skills, candidateName })
+
+        console.log("📝 Getting questions for token:", token)
+        console.log("JobTitle:", jobTitle, "| Skills:", skills, "| Candidate:", candidateName)
+
+        // Get candidate's resume text
+        let resumeText = ""
+        try {
+            console.log("🔍 Finding interview by token...")
+            const interview = await Interview.findOne({ token })
+            if (interview) {
+                console.log("✓ Interview found. Candidate ID:", interview.candidateId)
+                const resume = await Resume.findOne({ user: interview.candidateId })
+                if (resume && resume.filePath) {
+                    console.log("✓ Resume found at:", resume.filePath)
+                    const fullPath = path.join(__dirname, "../../", resume.filePath)
+                    if (fs.existsSync(fullPath)) {
+                        console.log("✓ PDF file exists, parsing...")
+                        const buffer = fs.readFileSync(fullPath)
+                        const parsed = await pdfParse(buffer)
+                        resumeText = parsed.text.slice(0, 2000)
+                        console.log("✓ Resume parsed. Text length:", resumeText.length)
+                    }
+                }
+            } else {
+                console.log("⚠ Interview not found for token:", token)
+            }
+        } catch (err) {
+            console.warn("⚠ Could not read resume, generating without it:", err.message)
+        }
+
+        console.log("🤖 Calling Gemini to generate questions...")
+        const questions = await generateInterviewQuestions({
+            jobTitle,
+            skills,
+            candidateName,
+            resumeText
+        })
+        console.log("✓ Questions returned:", questions.length, "questions")
         res.json(questions)
     } catch (err) {
+        console.error("❌ Error getting questions:", err.message)
         res.status(500).json({ error: err.message })
     }
 }
