@@ -1,0 +1,8 @@
+node_modules/
+.env
+uploads/
+.next/
+dist/
+package-lock.json
+package.json
+.env.example
